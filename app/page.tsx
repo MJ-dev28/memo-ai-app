@@ -1,130 +1,158 @@
 "use client";
 
 import { useState, useEffect } from "react";
+// 방금 설치한 구글 공식 라이브러리를 불러옵니다.
 
 export default function Home() {
-  const [memo, setMemo] = useState<string>(""); // 입력된 메모
-  const [result, setResult] = useState<string>(""); // AI 정리 결과
-  const [savedMemos, setSavedMemos] = useState<string[]>([]); // 저장된 메모 리스트
+  const [memo, setMemo] = useState<string>("");
+  const [result, setResult] = useState<string>("");
+  const [savedMemos, setSavedMemos] = useState<string[]>([]);
 
-  // localStorage에서 저장된 메모 불러오기
+  // 저장된 메모 불러오기
   useEffect(() => {
     const memos = localStorage.getItem("savedMemos");
     if (memos) setSavedMemos(JSON.parse(memos));
   }, []);
 
-  // 버튼 클릭 시
-  const handleClick = async () => {
-    const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-    console.log("API 키:", apiKey);
-    console.log("입력된 메모:", memo);
+const handleClick = async () => {
+  if (!memo.trim()) {
+    setResult("메모를 입력해주세요.");
+    return;
+  }
 
-    // ===== Gemini API 호출 예시 =====
-    // 실제 API 호출에 맞게 수정 필요
-    const aiResponse = `AI가 정리한 메모: ${memo}`;
-    setResult(aiResponse);
+  setResult("AI가 요약 중입니다...");
 
-    // 메모 저장
-    const newSaved = [...savedMemos, aiResponse];
-    setSavedMemos(newSaved);
-    localStorage.setItem("savedMemos", JSON.stringify(newSaved));
+  try {
+    const res = await fetch("/api/summarize", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ text: memo }),
+    });
 
-    // 입력창 초기화
-    setMemo("");
-  };
+    const data = await res.json();
 
-  // 개별 메모 삭제
-  const handleDelete = (index: number) => {
-    const newSaved = savedMemos.filter((_, i) => i !== index);
-    setSavedMemos(newSaved);
-    localStorage.setItem("savedMemos", JSON.stringify(newSaved));
-  };
+    console.log("OpenAI response:", data);
+
+    if (data.summary) {
+      setResult(data.summary);
+
+      const newSaved = [data.summary, ...savedMemos];
+      setSavedMemos(newSaved);
+      localStorage.setItem("savedMemos", JSON.stringify(newSaved));
+    } else {
+      setResult("요약 실패");
+    }
+  } catch (error) {
+    setResult("서버 연결 오류 발생");
+  }
+};
+
+const handleDelete = (index: number) => {
+  const newSaved = savedMemos.filter((_, i) => i !== index);
+  setSavedMemos(newSaved);
+  localStorage.setItem("savedMemos", JSON.stringify(newSaved));
+};
 
   return (
-    <main style={{ padding: 20, maxWidth: 600, margin: "auto" }}>
-      <h1>AI 메모 정리 앱</h1>
+    <main style={{ padding: "40px 20px", maxWidth: "600px", margin: "auto", fontFamily: "'Pretendard', sans-serif" }}>
+      <h1 style={{ textAlign: "center", marginBottom: "30px", color: "#1a73e8" }}>📝 AI 메모 정리 도우미</h1>
 
-      {/* 입력칸 */}
       <textarea
         value={memo}
-        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
-          setMemo(e.target.value)
-        }
-        placeholder="메모를 입력하세요"
+        onChange={(e) => setMemo(e.target.value)}
+        placeholder="정리할 내용을 입력하세요 (예: 회의 내용, 일기, 공부 기록 등)"
         rows={6}
-        style={{ width: "100%", padding: 10, fontSize: 16 }}
+        style={{ 
+          width: "100%", 
+          padding: "15px", 
+          fontSize: "16px", 
+          borderRadius: "12px", 
+          border: "2px solid #e0e0e0",
+          boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
+          outline: "none",
+          resize: "none"
+        }}
       />
 
-      {/* 버튼 */}
       <button
         onClick={handleClick}
         style={{
-          marginTop: 10,
-          padding: "10px 20px",
-          fontSize: 16,
+          width: "100%",
+          marginTop: "15px",
+          padding: "15px",
+          fontSize: "18px",
           cursor: "pointer",
-          backgroundColor: "#0070f3",
+          backgroundColor: "#1a73e8",
           color: "white",
           border: "none",
-          borderRadius: 5,
-          boxShadow: "0 2px 5px rgba(0,0,0,0.2)",
+          borderRadius: "12px",
+          fontWeight: "bold",
+          boxShadow: "0 4px 6px rgba(26, 115, 232, 0.2)"
         }}
       >
-        정리하기
+        AI로 깔끔하게 정리하기
       </button>
 
-      {/* 결과칸 */}
+      {/* 결과창 */}
       <div
         style={{
-          marginTop: 20,
-          minHeight: 50,
-          padding: 10,
-          border: "1px solid #ccc",
-          backgroundColor: "#f9f9f9",
+          marginTop: "30px",
+          padding: "20px",
+          borderRadius: "12px",
+          backgroundColor: "#f8f9fa",
+          border: "1px solid #dee2e6",
+          whiteSpace: "pre-wrap",
+          lineHeight: "1.6",
+          minHeight: "100px"
         }}
       >
-        {result || "결과가 여기에 표시됩니다"}
+        <h3 style={{ marginTop: 0, fontSize: "16px", color: "#5f6368" }}>✨ 정리 결과</h3>
+        {result || "내용을 입력하고 버튼을 누르면 AI가 정리해줍니다."}
       </div>
 
-      {/* 저장된 메모 목록 */}
+      {/* 저장 목록 */}
       {savedMemos.length > 0 && (
-        <div style={{ marginTop: 30 }}>
-          <h2>저장된 메모</h2>
-          <ul>
+        <div style={{ marginTop: "50px" }}>
+          <h2 style={{ fontSize: "20px", borderBottom: "2px solid #f1f3f4", paddingBottom: "10px" }}>📂 저장된 메모</h2>
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             {savedMemos.map((m, idx) => (
-              <li
+              <div
                 key={idx}
                 style={{
-                  marginBottom: 10,
+                  padding: "15px",
+                  border: "1px solid #e8eaed",
+                  borderRadius: "10px",
+                  backgroundColor: "white",
                   display: "flex",
                   justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: 5,
-                  border: "1px solid #ddd",
-                  borderRadius: 4,
-                  backgroundColor: "#f4f4f4",
+                  alignItems: "flex-start",
+                  boxShadow: "0 1px 3px rgba(0,0,0,0.05)"
                 }}
               >
-                <span>{m}</span>
+                <span style={{ fontSize: "14px", color: "#3c4043", flex: 1, marginRight: "10px" }}>{m}</span>
                 <button
                   onClick={() => handleDelete(idx)}
                   style={{
-                    marginLeft: 10,
-                    padding: "2px 8px",
+                    padding: "5px 10px",
                     cursor: "pointer",
                     border: "none",
-                    backgroundColor: "#ff4d4f",
-                    color: "white",
-                    borderRadius: 4,
+                    backgroundColor: "#feeef0",
+                    color: "#d93025",
+                    borderRadius: "6px",
+                    fontSize: "12px",
+                    fontWeight: "bold"
                   }}
                 >
                   삭제
                 </button>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
       )}
     </main>
   );
 }
+
